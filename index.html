@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registre des extras de nettoyage</title>
+<style>
+:root{font-family:system-ui,Arial,sans-serif;color:#173044;background:#f2f6f8}*{box-sizing:border-box}body{margin:0}header{background:#075b69;color:white;padding:20px}main{max-width:900px;margin:24px auto;padding:0 16px}.card{background:white;border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 3px 14px #1232}h1{font-size:1.6rem;margin:0}h2{margin-top:0}label{display:block;font-weight:650;margin:12px 0 5px}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:11px;border:1px solid #a9bbc4;border-radius:8px}button{border:0;background:#087888;color:white;padding:12px 18px;border-radius:9px;cursor:pointer;font-weight:700}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#526e7b}.hidden{display:none}.muted{color:#526674}.error{color:#a52c2c}.ok{color:#167344}.badge{display:inline-block;border-radius:20px;background:#e4f4f6;padding:4px 10px;margin:4px 4px 4px 0}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}.item{padding:14px;border:1px solid #d4e1e5;border-radius:10px;margin:10px 0}small{display:block;margin-top:6px}footer{text-align:center;color:#526674;padding:24px}
+</style>
+</head>
+<body>
+<header><h1>🧹 Registre des extras de nettoyage</h1><p>800, 3e étage | Suivi des interventions</p></header>
+<main>
+<section id="login" class="card"><h2>Accès au registre</h2><p>Entrez le code d’accès fourni par votre superviseur.</p><label for="access">Code d’accès</label><input id="access" type="password" autocomplete="off"><p><button id="connect">Vérifier le code</button></p><p id="loginStatus" role="status"></p></section>
+<div id="app" class="hidden">
+<section class="card"><div class="row"><h2>Extras disponibles</h2><button id="refresh" class="secondary">Actualiser</button></div><p class="muted">Les tâches inachevées restent disponibles. Le dépoussiérage des hauteurs est prioritaire en semaine 2.</p><div id="extrasList"></div><p id="listStatus" role="status"></p></section>
+<section class="card"><h2>Nouvelle intervention</h2><p class="muted">Deux photos obligatoires : une AVANT et une APRÈS. Certaines tâches peuvent demander davantage de photos.</p><form id="interventionForm"><label for="extra">Extra</label><select id="extra" required><option value="">Sélectionnez un extra</option></select><label for="endroit">Emplacement</label><select id="endroit" required><option value="">Sélectionnez un emplacement</option></select><label for="employe">Nom de l’employé</label><input id="employe" required maxlength="120"><label for="commentaire">Commentaire (facultatif)</label><textarea id="commentaire" rows="3" maxlength="1000"></textarea><div class="row"><div><label for="avant">Photo(s) AVANT</label><input id="avant" type="file" accept="image/*" capture="environment" multiple required></div><div><label for="apres">Photo(s) APRÈS</label><input id="apres" type="file" accept="image/*" capture="environment" multiple required></div></div><p><button id="submit" disabled>Enregistrer l’intervention</button></p><p id="formStatus" role="status" class="muted">Enregistrement désactivé jusqu’à la configuration du service sécurisé Supabase.</p></form></section>
+<section class="card"><h2>Historique</h2><div id="history" class="muted">L’historique apparaîtra après la configuration du service sécurisé.</div></section>
+<p><button id="logout" class="secondary">Fermer la session</button></p>
+</div>
+</main><footer>Registre des extras | Projet distinct du registre des tamis d’urinoirs</footer>
+<script>
+'use strict';
+// Configuration publique. Ne jamais placer ici un secret, une clé service_role ou un code d’accès.
+const SUPABASE_URL = 'https://gsktumplyeadnztqhzb.supabase.co';
+const PUBLISHABLE_KEY = 'COLLER_ICI_LA_CLE_PUBLIQUE';
+// Les opérations de données nécessiteront une Edge Function distincte, sécurisée côté serveur.
+// Ne pas activer l’écriture depuis le navigateur avec la seule clé publique.
+const $ = id => document.getElementById(id);
+let accessCode = '';
+function status(id, message, type=''){const el=$(id);el.textContent=message;el.className=type;}
+$('connect').addEventListener('click',async()=>{
+ const code=$('access').value.trim();
+ if(!code){status('loginStatus','Veuillez entrer votre code.','error');return;}
+ if(PUBLISHABLE_KEY==='COLLER_ICI_LA_CLE_PUBLIQUE'){status('loginStatus','Ajoutez d’abord votre clé publique dans le fichier index.html.','error');return;}
+ $('connect').disabled=true;status('loginStatus','Vérification en cours…');
+ try{
+  const response=await fetch(`${SUPABASE_URL}/functions/v1/acces-extras`,{method:'POST',headers:{'Content-Type':'application/json','apikey':PUBLISHABLE_KEY},body:JSON.stringify({code})});
+  const result=await response.json();
+  if(response.ok && result.autorise===true){accessCode=code;$('access').value='';$('login').classList.add('hidden');$('app').classList.remove('hidden');status('listStatus','Connexion réussie. Le service de consultation des extras reste à configurer.','ok');}
+  else status('loginStatus','Code incorrect ou accès refusé.','error');
+ }catch(e){status('loginStatus','Impossible de joindre Supabase. Vérifiez la connexion et la configuration CORS.','error');}
+ finally{$('connect').disabled=false;}
+});
+$('logout').addEventListener('click',()=>{accessCode='';$('app').classList.add('hidden');$('login').classList.remove('hidden');status('loginStatus','Session fermée.');});
+$('refresh').addEventListener('click',()=>status('listStatus','La consultation sera activée après la création de la fonction Supabase sécurisée.','muted'));
+$('interventionForm').addEventListener('submit',e=>{e.preventDefault();status('formStatus','Enregistrement indisponible tant que le service sécurisé n’est pas configuré.','error');});
+</script>
+</body></html>
