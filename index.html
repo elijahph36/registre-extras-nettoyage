@@ -36,13 +36,88 @@ $('connect').addEventListener('click',async()=>{
  try{
   const response=await fetch(`${SUPABASE_URL}/functions/v1/acces-extras`,{method:'POST',headers:{'Content-Type':'application/json','apikey':PUBLISHABLE_KEY},body:JSON.stringify({code})});
   const result=await response.json();
-  if(response.ok && result.autorise===true){accessCode=code;$('access').value='';$('login').classList.add('hidden');$('app').classList.remove('hidden');status('listStatus','Connexion réussie. Le service de consultation des extras reste à configurer.','ok');}
+  if(response.ok && result.autorise===true){accessCode=code;$('access').value='';$('login').classList.add('hidden');$('app').classList.remove('hidden');chargerExtras();
+}
   else status('loginStatus','Code incorrect ou accès refusé.','error');
  }catch(e){status('loginStatus','Impossible de joindre Supabase. Vérifiez la connexion et la configuration CORS.','error');}
  finally{$('connect').disabled=false;}
 });
 $('logout').addEventListener('click',()=>{accessCode='';$('app').classList.add('hidden');$('login').classList.remove('hidden');status('loginStatus','Session fermée.');});
-$('refresh').addEventListener('click',()=>status('listStatus','La consultation sera activée après la création de la fonction Supabase sécurisée.','muted'));
+async function chargerExtras() {
+  status('listStatus', 'Chargement des extras...');
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/consultation-extras`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': PUBLISHABLE_KEY
+        },
+        body: JSON.stringify({ code: accessCode })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || result.succes !== true) {
+      throw new Error('Consultation impossible');
+    }
+
+    const liste = $('extrasList');
+    liste.replaceChildren();
+
+    const selectExtra = $('extra');
+    const selectEndroit = $('endroit');
+
+    selectExtra.replaceChildren(new Option('Sélectionnez un extra', ''));
+    selectEndroit.replaceChildren(new Option('Sélectionnez un emplacement', ''));
+
+    const extras = result.extras || [];
+    const endroits = result.endroits || [];
+
+    extras.forEach(extra => {
+      const bloc = document.createElement('div');
+      bloc.className = 'item';
+
+      const titre = document.createElement('strong');
+      titre.textContent = extra.titre;
+      bloc.appendChild(titre);
+
+      const consignes = document.createElement('p');
+      consignes.textContent = extra.consignes || '';
+      bloc.appendChild(consignes);
+
+      const periode = document.createElement('small');
+      periode.textContent = extra.periode || 'Libre';
+      bloc.appendChild(periode);
+
+      liste.appendChild(bloc);
+
+      selectExtra.add(new Option(extra.titre, extra.id));
+    });
+
+    selectExtra.onchange = () => {
+      selectEndroit.replaceChildren(
+        new Option('Sélectionnez un emplacement', '')
+      );
+
+      endroits
+        .filter(endroit => String(endroit.extra_id) === selectExtra.value)
+        .forEach(endroit => {
+          selectEndroit.add(new Option(endroit.nom, endroit.id));
+        });
+    };
+
+    status('listStatus', `${extras.length} extras disponibles.`, 'ok');
+
+  } catch (erreur) {
+    status('listStatus', 'Impossible de charger les extras.', 'error');
+  }
+}
+
+$('refresh').addEventListener('click', chargerExtras);
 $('interventionForm').addEventListener('submit',e=>{e.preventDefault();status('formStatus','Enregistrement indisponible tant que le service sécurisé n’est pas configuré.','error');});
 </script>
 </body></html>
